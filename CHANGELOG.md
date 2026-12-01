@@ -4,17 +4,30 @@ All notable changes to this project are documented here. This project follows [S
 
 ## [Unreleased]
 
+## [5.4.2] - 2026-11-30
+
+This patch restores message resolution for consuming applications by correctly registering MessageSourceEnvironmentPostProcessor so the library’s bundle is appended to spring.messages.basename, and updates the build to Spring Boot 4.2.0. There are no API, configuration property, HTTP status, or response code changes.
+
+SemVer classification: patch. Bug fix and build compatibility only; no new public API/properties and no HTTP status or response code changes.
+
 ### Fixes
-- The library message bundle (`messages/dsspringusermessages`) is now added to `spring.messages.basename` at startup. Since 5.0.0, `MessageSourceEnvironmentPostProcessor` was registered in a `META-INF/spring/*.imports` file, which Spring Boot does not read for environment post-processors, so it never ran. Library messages with no inline default, such as the passkey-registered email, rendered as `??key??`. The post-processor is now registered in `META-INF/spring.factories`, and a test boots a real `SpringApplication` to cover the registration. Your own message keys still take precedence over the library's.
+- The library message bundle (messages/dsspringusermessages) is now appended to spring.messages.basename at startup. Since 5.0.0, MessageSourceEnvironmentPostProcessor was mistakenly registered in META-INF/spring/org.springframework.boot.env.EnvironmentPostProcessor.imports, which Spring Boot does not read for environment post-processors, so it never ran. As a result, library-supplied messages without inline defaults (for example, the passkey-registered email) could render as ??key?? in consuming apps. The post-processor is now registered in META-INF/spring.factories and runs early in application startup; your application’s own message keys still take precedence over the library’s.
 
-### Changes
-- Built and tested against Spring Boot 4.2.0 (Spring Framework 7.1, Spring Security 7.2). Spring Boot 4.0, 4.1 and 4.2 are supported; your application's Spring Boot version is what runs.
-- `MessageSourceEnvironmentPostProcessor` now implements `org.springframework.boot.EnvironmentPostProcessor`. The deprecated `org.springframework.boot.env.EnvironmentPostProcessor` was removed in Spring Boot 4.2.
+### Refactoring
+- MessageSourceEnvironmentPostProcessor now implements org.springframework.boot.EnvironmentPostProcessor (the interface available since Spring Boot 4.0). Spring Boot 4.2 removes the deprecated org.springframework.boot.env.EnvironmentPostProcessor, so this change maintains compatibility. No behavior or public API change for consumers.
 
-### Upgrade notes
-- No code or configuration changes are required.
-- If you copied the library's message keys into your own bundle as a workaround, you can remove the ones you have not customized.
-- Spring Boot 4.2 changed forwarded-header handling. If you set `server.forward-headers-strategy`, check that `user.security.trustedHosts` and `user.security.appUrl` still produce correct links in emails.
+### Documentation
+- Built and tested against Spring Boot 4.2.0 (Spring Framework 7.1, Spring Security 7.2). Spring Boot 4.0, 4.1, and 4.2 are supported; your application’s Spring Boot version is what runs.
+- MIGRATION.md: documents that 5.0.0 through 5.4.1 did not load the library bundle due to the incorrect registration location and that 5.4.2 fixes it by using META-INF/spring.factories. If you copied the library’s message keys into your own bundle as a workaround, you can remove any you did not customize.
+- README.md and badges: updated compatibility text to include Spring Boot 4.2.x and clarified that starters are compileOnly so your app selects the exact Boot patch.
+- Note for reverse-proxy deployments on Spring Boot 4.2: if you set server.forward-headers-strategy, verify that user.security.trustedHosts and user.security.appUrl still produce correct links in emails.
+
+### Testing
+- MessageSourceEnvironmentPostProcessorTest now boots a real SpringApplication to verify discovery via META-INF/spring.factories and asserts that the library bundle is appended to both an explicit consumer basename and Spring Boot’s default basename. The test also isolates configuration to prevent test resources from masking registration problems. A comment in META-INF/spring.factories clarifies why the registration must remain there.
+
+### Other Changes
+- Build: upgraded Spring Boot plugin to 4.2.0, Gradle wrapper to 9.9.2, org.hibernate.validator:hibernate-validator (test scope) to 9.2.0.Final, and org.thymeleaf.extras:thymeleaf-extras-springsecurity6 to 3.1.7.RELEASE. No effect on consuming applications.
+- Repo: added Reeve merge gate policy/metadata. No effect on consuming applications.
 
 ## [5.4.1] - 2026-11-04
 
