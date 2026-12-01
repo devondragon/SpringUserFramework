@@ -393,6 +393,8 @@ The library now registers its own bundle (`messages/dsspringusermessages`) **add
 
 **Impact:** None for most consumers — your message bundle is now preserved automatically.
 
+**Note (fixed in 5.4.2):** In 5.0.0 through 5.4.1 the post-processor was registered in `META-INF/spring/org.springframework.boot.env.EnvironmentPostProcessor.imports`, a location Spring Boot does not read, so it never ran and the library bundle was not added. Library messages with no inline default (for example the passkey-registered email) rendered as `??key??` unless you defined the keys yourself or merged the library basename manually. 5.4.2 registers it in `META-INF/spring.factories`, so the bundle is appended as described above.
+
 **Remediation:** If you had previously worked around the old behavior by manually merging the library basename into your own `spring.messages.basename` (e.g. setting `spring.messages.basename=messages,messages/dsspringusermessages` yourself), you can simplify back to just your own value (e.g. `spring.messages.basename=messages`); the library appends its bundle for you. Leaving the explicit merge in place is harmless — it is de-duplicated.
 
 **2. Library bean names are now namespaced with a `ds` prefix.**
@@ -940,7 +942,7 @@ The Spring Boot column is the version each line's latest release was built and t
 
 | Framework Version | Spring Boot | Spring Security | Java | Status |
 |-------------------|-------------|-----------------|------|--------|
-| 5.4.x | 4.1.1 for 5.4.0 and 5.4.1, 4.1.2 for later 5.4.x (also runs on 4.0.x; see note for 5.4.0) | 7.0.x, 7.1.x | 21+ | Current |
+| 5.4.x | 4.1.1 for 5.4.0 and 5.4.1, 4.2.0 for later 5.4.x (also runs on 4.0.x and 4.1.x; see note for 5.4.0) | 7.0.x, 7.1.x, 7.2.x | 21+ | Current |
 | 5.0.x – 5.3.x | 4.1.0 (also runs on 4.0.x) | 7.0.x, 7.1.x | 21+ | Superseded: upgrade to 5.4.x |
 | 4.0.x – 4.4.x | 4.0.1 – 4.0.6 | 7.0.x | 21+ | End of life: upgrade to 5.x (see [Migrating to 5.0.x](#migrating-to-50x)) |
 | 3.6.x | 3.5.6 | 6.5.x | 17+ | Security fixes only (`release/3.x` branch) |

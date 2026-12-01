@@ -5,10 +5,14 @@ import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.MessageSource;
+import org.springframework.context.annotation.Configuration;
 
 /**
  * Verifies that {@link MessageSourceEnvironmentPostProcessor} registers the library's message bundle ADDITIVELY, preserving the consuming application's
@@ -79,6 +83,42 @@ class MessageSourceEnvironmentPostProcessorTest {
                 assertThat(messageSource.getMessage("email.forgot-password.prompt", null, Locale.ENGLISH))
                         .as("library bundle must also resolve").isEqualTo("Reset your password");
             });
+        }
+    }
+
+    @Nested
+    @DisplayName("Registration with Spring Boot")
+    class BootRegistration {
+
+        @Configuration(proxyBeanMethods = false)
+        static class EmptyConfig {
+        }
+
+        // Ignore the test classpath's application.yml/properties (which set spring.messages.basename) so each test controls the consumer value.
+        private static final String ISOLATED_CONFIG = "--spring.config.location=optional:classpath:/no-such-config-dir/";
+
+        // Runs a real SpringApplication so the post-processor is discovered the way a consuming app discovers it (META-INF/spring.factories). The
+        // merge-logic tests above call mergeBasename() directly and cannot detect a registration that Spring Boot never loads.
+        @Test
+        @DisplayName("should be discovered by SpringApplication and append the library bundle to the consumer basename")
+        void shouldAppendLibraryBundleWhenRunBySpringApplication() {
+            SpringApplication app = new SpringApplication(EmptyConfig.class);
+            app.setWebApplicationType(WebApplicationType.NONE);
+            try (ConfigurableApplicationContext context = app.run(ISOLATED_CONFIG, "--spring.messages.basename=messages/messages", "--spring.main.banner-mode=off")) {
+                assertThat(context.getEnvironment().getProperty(MessageSourceEnvironmentPostProcessor.BASENAME_PROPERTY))
+                        .isEqualTo("messages/messages," + MessageSourceEnvironmentPostProcessor.LIBRARY_BASENAME);
+            }
+        }
+
+        @Test
+        @DisplayName("should keep Spring Boot's default basename when the consumer sets none")
+        void shouldAppendLibraryBundleToDefaultWhenConsumerBasenameUnset() {
+            SpringApplication app = new SpringApplication(EmptyConfig.class);
+            app.setWebApplicationType(WebApplicationType.NONE);
+            try (ConfigurableApplicationContext context = app.run(ISOLATED_CONFIG, "--spring.main.banner-mode=off")) {
+                assertThat(context.getEnvironment().getProperty(MessageSourceEnvironmentPostProcessor.BASENAME_PROPERTY))
+                        .isEqualTo(MessageSourceEnvironmentPostProcessor.DEFAULT_BASENAME + "," + MessageSourceEnvironmentPostProcessor.LIBRARY_BASENAME);
+            }
         }
     }
 }

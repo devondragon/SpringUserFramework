@@ -4,6 +4,18 @@ All notable changes to this project are documented here. This project follows [S
 
 ## [Unreleased]
 
+### Fixes
+- The library message bundle (`messages/dsspringusermessages`) is now added to `spring.messages.basename` at startup. Since 5.0.0, `MessageSourceEnvironmentPostProcessor` was registered in a `META-INF/spring/*.imports` file, which Spring Boot does not read for environment post-processors, so it never ran. Library messages with no inline default, such as the passkey-registered email, rendered as `??key??`. The post-processor is now registered in `META-INF/spring.factories`, and a test boots a real `SpringApplication` to cover the registration. Your own message keys still take precedence over the library's.
+
+### Changes
+- Built and tested against Spring Boot 4.2.0 (Spring Framework 7.1, Spring Security 7.2). Spring Boot 4.0, 4.1 and 4.2 are supported; your application's Spring Boot version is what runs.
+- `MessageSourceEnvironmentPostProcessor` now implements `org.springframework.boot.EnvironmentPostProcessor`. The deprecated `org.springframework.boot.env.EnvironmentPostProcessor` was removed in Spring Boot 4.2.
+
+### Upgrade notes
+- No code or configuration changes are required.
+- If you copied the library's message keys into your own bundle as a workaround, you can remove the ones you have not customized.
+- Spring Boot 4.2 changed forwarded-header handling. If you set `server.forward-headers-strategy`, check that `user.security.trustedHosts` and `user.security.appUrl` still produce correct links in emails.
+
 ## [5.4.1] - 2026-11-04
 
 This patch release fixes MailService's behavior on Spring Framework 7.0.0 and 7.0.1 (Spring Boot 4.0.0) so an interrupt during retry backoff is recovered and logged instead of surfacing as IllegalStateException. Documentation clarifies version compatibility and notes that 5.4.1 works on Spring Boot 4.0.0.

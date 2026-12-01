@@ -2,7 +2,7 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.digitalsanctuary/ds-spring-user-framework.svg)](https://central.sonatype.com/artifact/com.digitalsanctuary/ds-spring-user-framework)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.0%20|%204.1-brightgreen)](https://spring.io/projects/spring-boot)
+[![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4.0%20|%204.1%20|%204.2-brightgreen)](https://spring.io/projects/spring-boot)
 [![Spring Boot 3](https://img.shields.io/badge/Spring%20Boot-3.5-blue)](https://spring.io/projects/spring-boot)
 [![Java Version](https://img.shields.io/badge/Java-17%20|%2021%20|%2025-brightgreen)](https://www.oracle.com/java/technologies/downloads/)
 
@@ -121,14 +121,14 @@ Choose the version that matches your Spring Boot version:
 
 | Spring Boot Version | Framework Version | Java Version | Spring Security |
 | ------------------- | ----------------- | ------------ | --------------- |
-| 4.0.x – 4.1.x       | 5.4.x             | 21+          | 7.x             |
+| 4.0.x – 4.2.x       | 5.4.x             | 21+          | 7.x             |
 | 3.5.x               | 3.6.x             | 17+          | 6.x             |
 
-> **Versioning note:** This library follows Semantic Versioning for its **own** API; its major version is intentionally **not** aligned with Spring Boot's major version. The 5.4.x line is built and verified against **Spring Boot 4.1.x** (5.4.0 and 5.4.1 against 4.1.1; `main` against 4.1.2) and also runs on 4.0.x (on Spring Boot 4.0.0, use 5.4.1 or later; see the [compatibility matrix](MIGRATION.md#version-compatibility-matrix)). All Spring Boot starters are `compileOnly`, so your application picks the exact Spring Boot patch version. The `5.0.x` line is a **breaking release** over `4.4.x`; read the **[Migration Guide](MIGRATION.md)** ("Migrating to 5.0.x") before upgrading. Note especially the reverse-proxy `user.security.appUrl` requirement.
+> **Versioning note:** This library follows Semantic Versioning for its **own** API; its major version is intentionally **not** aligned with Spring Boot's major version. The 5.4.x line is built and verified against **Spring Boot 4.2.x** (5.4.0 and 5.4.1 against 4.1.1; `main` against 4.2.0) and also runs on 4.0.x and 4.1.x (on Spring Boot 4.0.0, use 5.4.1 or later; see the [compatibility matrix](MIGRATION.md#version-compatibility-matrix)). All Spring Boot starters are `compileOnly`, so your application picks the exact Spring Boot patch version. The `5.0.x` line is a **breaking release** over `4.4.x`; read the **[Migration Guide](MIGRATION.md)** ("Migrating to 5.0.x") before upgrading. Note especially the reverse-proxy `user.security.appUrl` requirement.
 
 ### Spring Boot 4.x (Latest)
 
-Spring Boot 4.x brings significant changes including Spring Security 7 and requires Java 21. The 5.x line is built and verified against Spring Boot 4.1.x (currently 4.1.2) and is compatible with 4.0.x.
+Spring Boot 4.x brings significant changes including Spring Security 7 and requires Java 21. The 5.x line is built and verified against Spring Boot 4.2.x (currently 4.2.0) and is compatible with 4.0.x and 4.1.x.
 
 **Maven:**
 ```xml
@@ -212,7 +212,7 @@ Follow these steps to get up and running with the Spring User Framework in your 
 
 1. **Add the main framework dependency** (see [Installation](#installation) for version selection):
 
-   **Spring Boot 4.0 / 4.1 (Java 21+):**
+   **Spring Boot 4.0 / 4.1 / 4.2 (Java 21+):**
    ```groovy
    implementation 'com.digitalsanctuary:ds-spring-user-framework:5.4.1'
    ```
