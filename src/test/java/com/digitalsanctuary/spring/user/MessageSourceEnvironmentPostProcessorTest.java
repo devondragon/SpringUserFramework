@@ -94,6 +94,9 @@ class MessageSourceEnvironmentPostProcessorTest {
         static class EmptyConfig {
         }
 
+        // Ignore the test classpath's application.yml/properties (which set spring.messages.basename) so each test controls the consumer value.
+        private static final String ISOLATED_CONFIG = "--spring.config.location=optional:classpath:/no-such-config-dir/";
+
         // Runs a real SpringApplication so the post-processor is discovered the way a consuming app discovers it (META-INF/spring.factories). The
         // merge-logic tests above call mergeBasename() directly and cannot detect a registration that Spring Boot never loads.
         @Test
@@ -101,9 +104,20 @@ class MessageSourceEnvironmentPostProcessorTest {
         void shouldAppendLibraryBundleWhenRunBySpringApplication() {
             SpringApplication app = new SpringApplication(EmptyConfig.class);
             app.setWebApplicationType(WebApplicationType.NONE);
-            try (ConfigurableApplicationContext context = app.run("--spring.messages.basename=messages/messages", "--spring.main.banner-mode=off")) {
+            try (ConfigurableApplicationContext context = app.run(ISOLATED_CONFIG, "--spring.messages.basename=messages/messages", "--spring.main.banner-mode=off")) {
                 assertThat(context.getEnvironment().getProperty(MessageSourceEnvironmentPostProcessor.BASENAME_PROPERTY))
                         .isEqualTo("messages/messages," + MessageSourceEnvironmentPostProcessor.LIBRARY_BASENAME);
+            }
+        }
+
+        @Test
+        @DisplayName("should keep Spring Boot's default basename when the consumer sets none")
+        void shouldAppendLibraryBundleToDefaultWhenConsumerBasenameUnset() {
+            SpringApplication app = new SpringApplication(EmptyConfig.class);
+            app.setWebApplicationType(WebApplicationType.NONE);
+            try (ConfigurableApplicationContext context = app.run(ISOLATED_CONFIG, "--spring.main.banner-mode=off")) {
+                assertThat(context.getEnvironment().getProperty(MessageSourceEnvironmentPostProcessor.BASENAME_PROPERTY))
+                        .isEqualTo(MessageSourceEnvironmentPostProcessor.DEFAULT_BASENAME + "," + MessageSourceEnvironmentPostProcessor.LIBRARY_BASENAME);
             }
         }
     }

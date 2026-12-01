@@ -1,2 +1,5 @@
+# Environment post-processors must be registered here. Spring Boot does not read
+# META-INF/spring/*.imports files for them (that mechanism is for auto-configurations only),
+# so do not move this entry to an .imports file. See MessageSourceEnvironmentPostProcessorTest.
 org.springframework.boot.EnvironmentPostProcessor=\
 com.digitalsanctuary.spring.user.MessageSourceEnvironmentPostProcessor
