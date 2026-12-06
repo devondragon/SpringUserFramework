@@ -5,6 +5,7 @@ autonomous: false
 needs_human_state: Parked
 needs_human_label: needs-human
 merge_owner: reeve
+extensions: [reeve]
 merge_handoff_state: Awaiting Merge
 max_feedback_passes: 3
 ---
