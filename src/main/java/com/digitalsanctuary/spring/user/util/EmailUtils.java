@@ -8,11 +8,12 @@ import java.util.function.Function;
  *
  * <p>
  * The framework stores emails trimmed and in lowercase. Applications that write {@code user_account} rows themselves may
- * hold other spellings, so authentication code must find both.
+ * hold other spellings. Login, the failed-attempt counter, passkey lookups, and {@code UserService.findUserByEmail} find
+ * both. Registration and OAuth2/OIDC login use only the normalized form.
  * </p>
  * <ul>
  * <li>{@link #normalize(String)} - the form in which the framework stores an email</li>
- * <li>{@link #findExactThenNormalized(String, Function)} - look up an account by an email as a user or provider supplied it</li>
+ * <li>{@link #findExactThenNormalized(String, Function)} - look up an account by the exact email, then by the normalized one</li>
  * </ul>
  *
  * <p>
