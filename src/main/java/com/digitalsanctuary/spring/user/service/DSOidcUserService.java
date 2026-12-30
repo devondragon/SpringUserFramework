@@ -20,6 +20,7 @@ import com.digitalsanctuary.spring.user.persistence.repository.RoleRepository;
 import com.digitalsanctuary.spring.user.persistence.repository.UserRepository;
 import com.digitalsanctuary.spring.user.registration.RegistrationDeniedException;
 import com.digitalsanctuary.spring.user.registration.RegistrationSource;
+import com.digitalsanctuary.spring.user.util.EmailUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -94,7 +95,7 @@ public class DSOidcUserService implements OAuth2UserService<OidcUserRequest, Oid
         }
         // Normalize email for consistent lookup — getUserFromKeycloakOidc2User already lowercases,
         // but we normalize again here defensively in case additional sources are added.
-        String normalizedEmail = user.getEmail().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = EmailUtils.normalize(user.getEmail());
         log.debug("handleOidcLoginSuccess: looking up user with email: {}", normalizedEmail);
         User existingUser = userRepository.findWithRolesByEmail(normalizedEmail);
         log.debug("handleOidcLoginSuccess: existingUser: {}", existingUser);
@@ -193,7 +194,7 @@ public class DSOidcUserService implements OAuth2UserService<OidcUserRequest, Oid
         }
         User user = new User();
         String email = principal.getEmail();
-        user.setEmail(email != null ? email.trim().toLowerCase(Locale.ROOT) : null);
+        user.setEmail(EmailUtils.normalize(email));
         user.setFirstName(principal.getGivenName());
         user.setLastName(principal.getFamilyName());
         user.setProvider(User.Provider.KEYCLOAK);

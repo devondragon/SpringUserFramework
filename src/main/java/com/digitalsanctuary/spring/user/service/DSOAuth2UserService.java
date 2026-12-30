@@ -18,6 +18,7 @@ import com.digitalsanctuary.spring.user.persistence.repository.RoleRepository;
 import com.digitalsanctuary.spring.user.persistence.repository.UserRepository;
 import com.digitalsanctuary.spring.user.registration.RegistrationDeniedException;
 import com.digitalsanctuary.spring.user.registration.RegistrationSource;
+import com.digitalsanctuary.spring.user.util.EmailUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -90,7 +91,7 @@ public class DSOAuth2UserService implements OAuth2UserService<OAuth2UserRequest,
                     "Unable to retrieve email address from " + registrationId + ". Please ensure you have granted email permissions.");
         }
         log.debug("handleOAuthLoginSuccess: looking up user with email: {}", user.getEmail());
-        User existingUser = userRepository.findWithRolesByEmail(user.getEmail().toLowerCase());
+        User existingUser = userRepository.findWithRolesByEmail(EmailUtils.normalize(user.getEmail()));
         log.debug("handleOAuthLoginSuccess: existingUser: {}", existingUser);
         if (existingUser != null && registrationId != null) {
             log.debug("handleOAuthLoginSuccess: existingUser.getProvider(): {}", existingUser.getProvider());
@@ -186,7 +187,7 @@ public class DSOAuth2UserService implements OAuth2UserService<OAuth2UserRequest,
         }
         User user = new User();
         String email = principal.getAttribute("email");
-        user.setEmail(email != null ? email.toLowerCase() : null);
+        user.setEmail(EmailUtils.normalize(email));
         user.setFirstName(principal.getAttribute("given_name"));
         user.setLastName(principal.getAttribute("family_name"));
         user.setProvider(User.Provider.GOOGLE);
@@ -243,7 +244,7 @@ public class DSOAuth2UserService implements OAuth2UserService<OAuth2UserRequest,
         }
         User user = new User();
         String email = principal.getAttribute("email");
-        user.setEmail(email != null ? email.toLowerCase() : null);
+        user.setEmail(EmailUtils.normalize(email));
         String fullName = principal.getAttribute("name");
         if (fullName != null) {
             String[] names = fullName.split(" ");

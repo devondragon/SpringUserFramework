@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -152,6 +153,49 @@ public class UserServiceTest {
         assertThat(saved.getLastName()).isEqualTo(testUserDto.getLastName());
         assertThat(saved.isEnabled()).isFalse(); // New users should not be enabled until verified
         verify(userRepository).save(any(User.class));
+    }
+
+    @Test
+    void shouldStoreNormalizedEmailWhenRegisteringWithMixedCaseEmail() {
+        when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
+        when(roleRepository.findByName(USER_ROLE_NAME)).thenReturn(RoleTestDataBuilder.aUserRole().build());
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        testUserDto.setEmail(" New.User@Example.COM ");
+
+        User saved = userService.registerNewUserAccount(testUserDto);
+
+        assertThat(saved.getEmail()).isEqualTo("new.user@example.com");
+    }
+
+    @Test
+    void shouldStoreNormalizedEmailWhenRegisteringPasswordlessWithMixedCaseEmail() {
+        when(roleRepository.findByName(USER_ROLE_NAME)).thenReturn(RoleTestDataBuilder.aUserRole().build());
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        PasswordlessRegistrationDto dto = new PasswordlessRegistrationDto();
+        dto.setFirstName("New");
+        dto.setLastName("User");
+        dto.setEmail(" New.User@Example.COM ");
+
+        User saved = userService.registerPasswordlessAccount(dto);
+
+        assertThat(saved.getEmail()).isEqualTo("new.user@example.com");
+    }
+
+    @Test
+    void shouldFindUserWhenEmailIsMixedCase() {
+        when(userRepository.findByEmail(" New.User@Example.COM ")).thenReturn(null);
+        when(userRepository.findByEmail("new.user@example.com")).thenReturn(testUser);
+
+        assertThat(userService.findUserByEmail(" New.User@Example.COM ")).isSameAs(testUser);
+    }
+
+    @Test
+    void shouldFindExactAccountWhenAnotherEmailDiffersOnlyInCase() {
+        User mixedCaseUser = UserTestDataBuilder.aVerifiedUser().withEmail("New.User@Example.com").build();
+        when(userRepository.findByEmail("New.User@Example.com")).thenReturn(mixedCaseUser);
+        lenient().when(userRepository.findByEmail("new.user@example.com")).thenReturn(testUser);
+
+        assertThat(userService.findUserByEmail("New.User@Example.com")).isSameAs(mixedCaseUser);
     }
 
     @Test

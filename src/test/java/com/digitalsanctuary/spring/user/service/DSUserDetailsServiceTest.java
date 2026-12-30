@@ -298,4 +298,24 @@ class DSUserDetailsServiceTest {
         assertThat(capturedUser).isEqualTo(user);
         assertThat(capturedUser.getEmail()).isEqualTo(email);
     }
+
+    @Test
+    @DisplayName("Should fall back to the lowercase email when the typed email matches no account")
+    void shouldLoadUserWhenEmailTypedInMixedCase() {
+        when(userRepository.findWithRolesByEmail("Test@Example.com")).thenReturn(null);
+        when(userRepository.findWithRolesByEmail("test@example.com")).thenReturn(testUser);
+        when(loginHelperService.userLoginHelper(testUser)).thenReturn(mockUserDetails);
+
+        assertThat(dsUserDetailsService.loadUserByUsername("Test@Example.com")).isSameAs(mockUserDetails);
+    }
+
+    @Test
+    @DisplayName("Should prefer an account stored with exactly the typed capitalization")
+    void shouldLoadExactMatchWhenStoredEmailIsMixedCase() {
+        when(userRepository.findWithRolesByEmail("Test@Example.com")).thenReturn(testUser);
+        when(loginHelperService.userLoginHelper(testUser)).thenReturn(mockUserDetails);
+
+        assertThat(dsUserDetailsService.loadUserByUsername("Test@Example.com")).isSameAs(mockUserDetails);
+        verify(userRepository, never()).findWithRolesByEmail("test@example.com");
+    }
 }

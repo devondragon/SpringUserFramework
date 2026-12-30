@@ -3,6 +3,7 @@ package com.digitalsanctuary.spring.user.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.ArgumentMatchers;
@@ -199,6 +200,7 @@ class DSOAuth2UserServiceTest {
 
             // Then
             verify(userRepository).findWithRolesByEmail("john.doe@gmail.com"); // Lowercase lookup
+            verify(userRepository).save(argThat(user -> "john.doe@gmail.com".equals(user.getEmail()))); // Stored in lowercase
         }
     }
 
