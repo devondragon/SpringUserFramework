@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.digitalsanctuary.spring.user.persistence.model.User;
 import com.digitalsanctuary.spring.user.persistence.repository.UserRepository;
+import com.digitalsanctuary.spring.user.util.EmailUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,7 +34,8 @@ public class DSUserDetailsService implements UserDetailsService {
 	// private final HttpServletRequest request;
 
 	/**
-	 * Load user details by email address.
+	 * Load user details by email address. The email is looked up as given and then, if no account matches, in the
+	 * normalized form the framework stores, so capitalization does not prevent a login.
 	 *
 	 * @param email the email address
 	 * @return the user details object
@@ -44,7 +46,7 @@ public class DSUserDetailsService implements UserDetailsService {
 		log.debug("DSUserDetailsService.loadUserByUsername: called with username: {}", email);
 		// Use the entity-graph finder so roles and privileges are initialized in a single query before the
 		// principal is detached, allowing AuthorityService to build authorities without a LazyInitializationException.
-		User dbUser = userRepository.findWithRolesByEmail(email);
+		User dbUser = EmailUtils.findExactThenNormalized(email, userRepository::findWithRolesByEmail);
 		if (dbUser == null) {
 			throw new UsernameNotFoundException("No user found with email/username: " + email);
 		}

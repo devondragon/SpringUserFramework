@@ -121,6 +121,21 @@ class DSOidcUserServiceTest {
         }
 
         @Test
+        @DisplayName("Should look up and store the normalized email from Keycloak")
+        void shouldNormalizeEmailWhenKeycloakEmailIsMixedCase() {
+            OidcUser keycloakUser = OidcUserTestDataBuilder.keycloak()
+                .withEmail(" John.Doe@Company.COM ")
+                .build();
+            when(userRepository.findWithRolesByEmail("john.doe@company.com")).thenReturn(null);
+            when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            User result = service.handleOidcLoginSuccess("keycloak", keycloakUser);
+
+            assertThat(result.getEmail()).isEqualTo("john.doe@company.com");
+            verify(userRepository).findWithRolesByEmail("john.doe@company.com");
+        }
+
+        @Test
         @DisplayName("Should extract user info using OIDC standard methods")
         void shouldExtractUserInfoUsingOidcMethods() {
             // Given

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import com.digitalsanctuary.spring.user.persistence.model.User;
 import com.digitalsanctuary.spring.user.persistence.model.WebAuthnUserEntity;
+import com.digitalsanctuary.spring.user.util.EmailUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -56,6 +57,16 @@ public class WebAuthnUserEntityBridge implements PublicKeyCredentialUserEntityRe
 			return null;
 		}
 
+		return EmailUtils.findExactThenNormalized(username, this::findOrCreateByName);
+	}
+
+	/**
+	 * Find the user entity with exactly this name, creating it if only the application user exists.
+	 *
+	 * @param username the username (email) to look up
+	 * @return the PublicKeyCredentialUserEntity, or {@code null} if there is no such application user
+	 */
+	private PublicKeyCredentialUserEntity findOrCreateByName(String username) {
 		// Check if user entity already exists
 		Optional<WebAuthnUserEntity> existing = webAuthnUserEntityRepository.findByName(username);
 		if (existing.isPresent()) {
@@ -90,12 +101,14 @@ public class WebAuthnUserEntityBridge implements PublicKeyCredentialUserEntityRe
 
 		// If the entity doesn't have a user link yet, try to find the app user by email
 		if (entity.getUser() == null) {
-			User appUser = userRepository.findByEmail(userEntity.getName());
+			User appUser = EmailUtils.findExactThenNormalized(userEntity.getName(), userRepository::findByEmail);
 			if (appUser == null) {
 				log.warn("Cannot save WebAuthn user entity for username '{}': no matching application user found", userEntity.getName());
 				throw new IllegalStateException("Cannot save WebAuthn user entity: no matching application user for " + userEntity.getName());
 			}
 			entity.setUser(appUser);
+			// Store the account's own spelling: findByUsername matches this name against the stored email.
+			entity.setName(appUser.getEmail());
 		}
 
 		webAuthnUserEntityRepository.save(entity);

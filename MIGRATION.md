@@ -8,6 +8,7 @@ This guide covers migrating applications using the Spring User Framework between
   - [Table of Contents](#table-of-contents)
   - [Migrating to 5.4.x](#migrating-to-54x)
     - [spring-retry is no longer required; the library no longer enables `@EnableRetry`](#spring-retry-is-no-longer-required-the-library-no-longer-enables-enableretry)
+    - [Login no longer depends on how the email is capitalized (5.4.3)](#login-no-longer-depends-on-how-the-email-is-capitalized-543)
   - [Migrating to 5.3.x](#migrating-to-53x)
     - [Spring Security's built-in WebAuthn delete endpoint is now denied (GHSA-3cv9-vgqh-jwpm)](#spring-securitys-built-in-webauthn-delete-endpoint-is-now-denied-ghsa-3cv9-vgqh-jwpm)
   - [Migrating to 5.2.x](#migrating-to-52x)
@@ -63,6 +64,16 @@ The library no longer uses spring-retry and no longer applies `@EnableRetry`.
 - **If your application uses spring-retry's `@Retryable`/`@Recover`** and relied on the library's `@EnableRetry` to activate them, add `@EnableRetry` to one of your own `@Configuration` classes and keep the `spring-retry` dependency. Without it, those annotations are silently ignored and your methods run once without retrying.
 - **`user.retry.enabled` is deprecated and has no effect.** Remove it from your configuration. The library logs a warning at startup while it is set. `MailService` retries regardless of this property, because the retry no longer depends on an `@Enable*` annotation.
 - **If you subclass `MailService`**, overrides of `recoverSendSimpleMessage` and `recoverSendTemplateMessage` still work: they are now called directly when retries are exhausted, rather than through `@Recover`. The `@Retryable` annotations are gone from `sendSimpleMessage` and `sendTemplateMessage`, so an override of those methods no longer inherits retry from annotations; call `super` to keep it.
+
+### Login no longer depends on how the email is capitalized (5.4.3)
+
+The framework stores emails in lowercase, but through 5.4.2 the login lookup used the email exactly as typed. On databases that compare strings case-sensitively, such as PostgreSQL, a user who registered as `Pat@Example.com` could not log in by typing `Pat@Example.com`. Login, the failed-attempt counter, the passkey user lookup, and `UserService.findUserByEmail` (used by password reset, resend verification, and the signed-in account endpoints) now try the email as given and then, if no account matches, its lowercase form.
+
+**Action required:** None for accounts created through the framework, unless your application ran with a Turkish or Azerbaijani default locale (see below). If you added a servlet filter that lowercases the submitted `username` as a workaround, you can remove it.
+
+- **Accounts your application wrote with capitals in the email** can log in and use the account endpoints when the email is typed exactly as stored. Other spellings do not match them. Registration and OAuth2/OIDC login still check only the lowercase form, so they can create a second account for the same address. To avoid that, update those rows to lowercase, after checking for rows that would become duplicates.
+- **Emails are now lowercased independently of the JVM default locale**, and surrounding whitespace is trimmed. If your application ran with a Turkish or Azerbaijani default locale, an address typed as `INFO@EXAMPLE.COM` was stored with a dotless `ı` (`ınfo@example.com`). Correct such rows, because lookups now search for `info@example.com`.
+- **If you change emails in `user_account`, change the copies in the same transaction.** With passkeys enabled, set `user_entities.name` to the new email; otherwise passkey login can fail, or a second passkey user record can be created for the account. With persistent remember-me tokens enabled, delete the matching `persistent_logins` rows; otherwise a later password change does not revoke them.
 
 ## Migrating to 5.3.x
 

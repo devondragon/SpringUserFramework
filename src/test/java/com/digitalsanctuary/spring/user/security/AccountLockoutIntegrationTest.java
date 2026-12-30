@@ -11,10 +11,13 @@ import com.digitalsanctuary.spring.user.persistence.repository.UserRepository;
 import com.digitalsanctuary.spring.user.service.DSUserDetailsService;
 import com.digitalsanctuary.spring.user.test.app.TestApplication;
 import com.digitalsanctuary.spring.user.test.config.BaseTestConfiguration;
+import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -82,10 +85,16 @@ import org.springframework.test.web.servlet.MockMvc;
  * rows live in a database no other test's {@code deleteAll()} can see. The schema is created automatically
  * because the {@code test} profile sets {@code ddl-auto=create-drop}.
  * </p>
+ *
+ * <p>
+ * The methods of this class share that database and the same user row, so {@link ExecutionMode#SAME_THREAD} keeps them
+ * from running concurrently with each other.
+ * </p>
  */
 @SpringBootTest(classes = TestApplication.class)
 @AutoConfigureMockMvc(addFilters = true)
 @ActiveProfiles("test")
+@Execution(ExecutionMode.SAME_THREAD)
 @Import(BaseTestConfiguration.class)
 @TestPropertySource(properties = {
         // Isolated in-memory DB so this class's COMMITTED lock-state rows are invisible to the shared-DB
@@ -108,6 +117,10 @@ class AccountLockoutIntegrationTest {
     private static final String FAILURE_URL = "/user/login.html?error";
 
     private static final String TEST_EMAIL = "lockout-victim@test.com";
+    /** The same address as TEST_EMAIL, capitalized the way a user might type it. */
+    private static final String TEST_EMAIL_MIXED_CASE = "Lockout-Victim@Test.com";
+    /** An address stored with capitals, as an application writing user_account rows itself might have done. */
+    private static final String STORED_MIXED_CASE_EMAIL = "Legacy-User@Test.com";
     private static final String CORRECT_PASSWORD = "CorrectPass1!";
     private static final String WRONG_PASSWORD = "WrongPass9!";
 
@@ -124,13 +137,14 @@ class AccountLockoutIntegrationTest {
     void seedFreshUnlockedUser() {
         // A dedicated user with a clean lock state guarantees repeated runs start from zero, regardless
         // of any rows left committed by a previous run in this isolated database.
-        User existing = userRepository.findByEmail(TEST_EMAIL);
-        if (existing != null) {
-            userRepository.delete(existing);
-        }
+        seedUser(TEST_EMAIL);
+    }
+
+    private void seedUser(String email) {
+        deleteUser(email);
 
         User user = new User();
-        user.setEmail(TEST_EMAIL);
+        user.setEmail(email);
         user.setFirstName("Lockout");
         user.setLastName("Victim");
         user.setPassword(passwordEncoder.encode(CORRECT_PASSWORD));
@@ -142,7 +156,12 @@ class AccountLockoutIntegrationTest {
 
     @AfterEach
     void cleanup() {
-        User user = userRepository.findByEmail(TEST_EMAIL);
+        deleteUser(TEST_EMAIL);
+        deleteUser(STORED_MIXED_CASE_EMAIL);
+    }
+
+    private void deleteUser(String email) {
+        User user = userRepository.findByEmail(email);
         if (user != null) {
             userRepository.delete(user);
         }
@@ -192,5 +211,65 @@ class AccountLockoutIntegrationTest {
 
         mockMvc.perform(formLogin(LOGIN_URL).user("username", TEST_EMAIL).password(CORRECT_PASSWORD))
                 .andExpect(authenticated());
+    }
+
+    @Test
+    @DisplayName("should authenticate when the email is typed with different capitalization from the stored address")
+    void shouldAuthenticateWhenEmailTypedInMixedCase() throws Exception {
+        mockMvc.perform(formLogin(LOGIN_URL).user("username", TEST_EMAIL_MIXED_CASE).password(CORRECT_PASSWORD))
+                .andExpect(authenticated().withUsername(TEST_EMAIL));
+    }
+
+    @Test
+    @DisplayName("should count failed attempts against one account and lock it when the capitalization varies")
+    void shouldLockAccountWhenFailedAttemptsVaryEmailCase() throws Exception {
+        String[] spellings = {TEST_EMAIL_MIXED_CASE, TEST_EMAIL, TEST_EMAIL.toUpperCase(Locale.ROOT)};
+        assertThat(spellings).hasSize(MAX_FAILED_ATTEMPTS);
+        for (int attempt = 1; attempt <= MAX_FAILED_ATTEMPTS; attempt++) {
+            mockMvc.perform(formLogin(LOGIN_URL).user("username", spellings[attempt - 1]).password(WRONG_PASSWORD))
+                    .andExpect(unauthenticated());
+            assertThat(userRepository.findByEmail(TEST_EMAIL).getFailedLoginAttempts()).isEqualTo(attempt);
+        }
+
+        assertThat(userRepository.findByEmail(TEST_EMAIL).isLocked()).isTrue();
+        mockMvc.perform(formLogin(LOGIN_URL).user("username", TEST_EMAIL_MIXED_CASE).password(CORRECT_PASSWORD))
+                .andExpect(unauthenticated())
+                .andExpect(redirectedUrl(FAILURE_URL));
+    }
+
+    @Test
+    @DisplayName("should reset the failed attempt counter when a mixed-case login succeeds")
+    void shouldResetFailedAttemptsWhenMixedCaseLoginSucceeds() throws Exception {
+        mockMvc.perform(formLogin(LOGIN_URL).user("username", TEST_EMAIL).password(WRONG_PASSWORD))
+                .andExpect(unauthenticated());
+        assertThat(userRepository.findByEmail(TEST_EMAIL).getFailedLoginAttempts()).isEqualTo(1);
+
+        mockMvc.perform(formLogin(LOGIN_URL).user("username", TEST_EMAIL_MIXED_CASE).password(CORRECT_PASSWORD))
+                .andExpect(authenticated());
+
+        assertThat(userRepository.findByEmail(TEST_EMAIL).getFailedLoginAttempts()).isZero();
+    }
+
+    @Test
+    @DisplayName("should authenticate and enforce lockout when the stored email itself has capitals")
+    void shouldAuthenticateAndLockWhenStoredEmailIsMixedCase() throws Exception {
+        seedUser(STORED_MIXED_CASE_EMAIL);
+        // A second account at the lowercase spelling must not absorb the first account's attempts.
+        String lowercaseTwin = STORED_MIXED_CASE_EMAIL.toLowerCase(Locale.ROOT);
+        seedUser(lowercaseTwin);
+        try {
+            mockMvc.perform(formLogin(LOGIN_URL).user("username", STORED_MIXED_CASE_EMAIL).password(CORRECT_PASSWORD))
+                    .andExpect(authenticated().withUsername(STORED_MIXED_CASE_EMAIL));
+
+            for (int attempt = 1; attempt <= MAX_FAILED_ATTEMPTS; attempt++) {
+                mockMvc.perform(formLogin(LOGIN_URL).user("username", STORED_MIXED_CASE_EMAIL).password(WRONG_PASSWORD))
+                        .andExpect(unauthenticated());
+            }
+
+            assertThat(userRepository.findByEmail(STORED_MIXED_CASE_EMAIL).isLocked()).isTrue();
+            assertThat(userRepository.findByEmail(lowercaseTwin).getFailedLoginAttempts()).isZero();
+        } finally {
+            deleteUser(lowercaseTwin);
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.digitalsanctuary.spring.user.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.ArgumentMatchers;
@@ -188,7 +189,7 @@ class DSOAuth2UserServiceTest {
         void shouldConvertEmailToLowercase() {
             // Given
             OAuth2User googleUser = OAuth2UserTestDataBuilder.google()
-                .withEmail("John.Doe@GMAIL.COM")
+                .withEmail(" John.Doe@GMAIL.COM ")
                 .build();
             
             when(userRepository.findWithRolesByEmail("john.doe@gmail.com")).thenReturn(null);
@@ -199,6 +200,7 @@ class DSOAuth2UserServiceTest {
 
             // Then
             verify(userRepository).findWithRolesByEmail("john.doe@gmail.com"); // Lowercase lookup
+            verify(userRepository).save(argThat(user -> "john.doe@gmail.com".equals(user.getEmail()))); // Stored in lowercase
         }
     }
 
@@ -327,6 +329,22 @@ class DSOAuth2UserServiceTest {
             assertThat(result.getLastName()).isEqualTo("Smith"); // Takes last part of name
             assertThat(result.getProvider()).isEqualTo(User.Provider.FACEBOOK);
             assertThat(result.isEnabled()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should look up and store the normalized email from Facebook")
+        void shouldNormalizeEmailWhenFacebookEmailIsMixedCase() {
+            OAuth2User facebookUser = OAuth2UserTestDataBuilder.facebook()
+                .withEmail(" Jane.Smith@Facebook.COM ")
+                .withFullName("Jane Smith")
+                .build();
+            when(userRepository.findWithRolesByEmail("jane.smith@facebook.com")).thenReturn(null);
+            when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            User result = service.handleOAuthLoginSuccess("facebook", facebookUser);
+
+            assertThat(result.getEmail()).isEqualTo("jane.smith@facebook.com");
+            verify(userRepository).findWithRolesByEmail("jane.smith@facebook.com");
         }
 
         @Test

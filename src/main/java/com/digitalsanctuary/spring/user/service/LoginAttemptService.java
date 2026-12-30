@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.digitalsanctuary.spring.user.persistence.model.User;
 import com.digitalsanctuary.spring.user.persistence.repository.UserRepository;
 import com.digitalsanctuary.spring.user.security.UserSecurityConfigProperties;
+import com.digitalsanctuary.spring.user.util.EmailUtils;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +18,9 @@ import lombok.extern.slf4j.Slf4j;
  * <p>Tracks successful and failed login attempts per user account. When failed attempts exceed the
  * configured threshold ({@code user.security.failedLoginAttempts}), the account is locked for the
  * duration specified by {@code user.security.accountLockoutDuration}.</p>
+ *
+ * <p>Emails are resolved the same way as in {@link DSUserDetailsService}, so attempts count against the account that the
+ * login would use, whatever capitalization was submitted.</p>
  *
  * <p>For IP-based blocking and rate limiting, see Bucket4J and the Bucket4J Spring Boot Starter.
  * More information: <a href="https://github.com/devondragon/SpringUserFramework/issues/57">GitHub Issue #57</a></p>
@@ -64,7 +68,7 @@ public class LoginAttemptService {
 	@Transactional
 	public void loginSucceeded(final String email) {
 		log.debug("Login succeeded for user: {}", email);
-		User user = userRepository.findByEmail(email);
+		User user = EmailUtils.findExactThenNormalized(email, userRepository::findByEmail);
 		if (user != null) {
 			user.setFailedLoginAttempts(0);
 			user.setLocked(false);
@@ -84,13 +88,15 @@ public class LoginAttemptService {
 		if (userSecurityConfig.getFailedLoginAttempts() > 0) {
 			// Atomically increment the counter via a single DB UPDATE to avoid the lost-update race that a read-modify-write would suffer under
 			// concurrent failed logins (which could let an attacker evade lockout).
-			int updated = userRepository.incrementFailedAttempts(email);
-			if (updated == 0) {
+			// The lookup yields the spelling that matched a row, so the re-read below loads the account that was incremented.
+			String storedEmail = EmailUtils.findExactThenNormalized(email,
+					candidate -> userRepository.incrementFailedAttempts(candidate) > 0 ? candidate : null);
+			if (storedEmail == null) {
 				log.warn("User not found for email: {}", email);
 				return;
 			}
 			// Re-read the fresh user; thanks to clearAutomatically on the bulk update, this reflects the true incremented count from the database.
-			User user = userRepository.findByEmail(email);
+			User user = userRepository.findByEmail(storedEmail);
 			if (user != null && user.getFailedLoginAttempts() >= userSecurityConfig.getFailedLoginAttempts() && !user.isLocked()) {
 				// Setting locked is idempotent if two threads both observe the threshold; the COUNTER is what must not lose updates.
 				user.setLocked(true);
@@ -108,7 +114,7 @@ public class LoginAttemptService {
 	 */
 	public boolean isLocked(final String email) {
 		log.debug("Checking if user is locked: {}", email);
-		User user = userRepository.findByEmail(email);
+		User user = EmailUtils.findExactThenNormalized(email, userRepository::findByEmail);
 		if (user != null && user.isLocked()) {
 			// See if the user will be automatically unlocked
 			user = checkIfUserShouldBeUnlocked(user);

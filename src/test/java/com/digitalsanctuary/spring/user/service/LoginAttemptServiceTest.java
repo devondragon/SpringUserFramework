@@ -184,5 +184,49 @@ class LoginAttemptServiceTest {
         verify(userRepository, never()).save(testUser);
     }
 
-    // Additional tests can be written for edge cases and exception handling
+    @Test
+    void shouldResetStoredAccountWhenLoginSucceedsWithMixedCaseEmail() {
+        testUser.setFailedLoginAttempts(4);
+        when(userRepository.findByEmail("Test@Example.com")).thenReturn(null);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(testUser);
+
+        loginAttemptService.loginSucceeded("Test@Example.com");
+
+        assertThat(testUser.getFailedLoginAttempts()).isZero();
+        verify(userRepository).save(testUser);
+    }
+
+    @Test
+    void shouldIncrementAndLockStoredAccountWhenLoginFailsWithMixedCaseEmail() {
+        testUser.setFailedLoginAttempts(failedLoginAttempts);
+        when(userRepository.incrementFailedAttempts("Test@Example.com")).thenReturn(0);
+        when(userRepository.incrementFailedAttempts("test@example.com")).thenReturn(1);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(testUser);
+
+        loginAttemptService.loginFailed("Test@Example.com");
+
+        assertThat(testUser.isLocked()).isTrue();
+        verify(userRepository).save(testUser);
+    }
+
+    @Test
+    void shouldIncrementOnlyExactAccountWhenStoredEmailIsMixedCase() {
+        testUser.setEmail("Test@Example.com");
+        when(userRepository.incrementFailedAttempts("Test@Example.com")).thenReturn(1);
+        when(userRepository.findByEmail("Test@Example.com")).thenReturn(testUser);
+
+        loginAttemptService.loginFailed("Test@Example.com");
+
+        verify(userRepository, never()).incrementFailedAttempts("test@example.com");
+    }
+
+    @Test
+    void shouldReportLockedWhenCheckedWithMixedCaseEmail() {
+        testUser.setLocked(true);
+        testUser.setLockedDate(new Date());
+        when(userRepository.findByEmail("Test@Example.com")).thenReturn(null);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(testUser);
+
+        assertThat(loginAttemptService.isLocked("Test@Example.com")).isTrue();
+    }
 }

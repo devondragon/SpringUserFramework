@@ -55,6 +55,7 @@ import com.digitalsanctuary.spring.user.registration.RegistrationDeniedException
 import com.digitalsanctuary.spring.user.registration.RegistrationGuard;
 import com.digitalsanctuary.spring.user.registration.RegistrationSource;
 import com.digitalsanctuary.spring.user.security.PasswordPolicyConfigProperties;
+import com.digitalsanctuary.spring.user.util.EmailUtils;
 import com.digitalsanctuary.spring.user.util.TimeLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -345,7 +346,7 @@ public class UserService {
 		user.setFirstName(newUserDto.getFirstName());
 		user.setLastName(newUserDto.getLastName());
 		user.setPassword(passwordEncoder.encode(newUserDto.getPassword()));
-		user.setEmail(newUserDto.getEmail().toLowerCase());
+		user.setEmail(EmailUtils.normalize(newUserDto.getEmail()));
 
 		// If we are not sending a verification email
 		if (!sendRegistrationVerificationEmail) {
@@ -697,7 +698,9 @@ public class UserService {
 	}
 
 	/**
-	 * Find user by email.
+	 * Find user by email. The email is looked up as given and then, if no account matches, in the normalized form the
+	 * framework stores. Callers that re-fetch the authenticated user by its stored email therefore get that same account,
+	 * even if another account's email differs only in capitalization.
 	 *
 	 * @param email the email
 	 * @return the user
@@ -706,7 +709,7 @@ public class UserService {
 		if (email == null) {
 			return null;
 		}
-		return userRepository.findByEmail(email.toLowerCase());
+		return EmailUtils.findExactThenNormalized(email, userRepository::findByEmail);
 	}
 
 	/**
@@ -1036,7 +1039,7 @@ public class UserService {
 		user.setFirstName(dto.getFirstName());
 		user.setLastName(dto.getLastName());
 		user.setPassword(null);
-		user.setEmail(dto.getEmail().toLowerCase());
+		user.setEmail(EmailUtils.normalize(dto.getEmail()));
 
 		if (!sendRegistrationVerificationEmail) {
 			user.setEnabled(true);
@@ -1107,7 +1110,7 @@ public class UserService {
 	 * @return true, if the email address is already in the user repository
 	 */
 	private boolean emailExists(final String email) {
-		return userRepository.findByEmail(email.toLowerCase()) != null;
+		return userRepository.findByEmail(EmailUtils.normalize(email)) != null;
 	}
 
 	/**
