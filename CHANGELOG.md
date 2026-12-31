@@ -6,17 +6,24 @@ All notable changes to this project are documented here. This project follows [S
 
 ## [5.4.3] - 2026-12-31
 
-_This section was generated offline from commit metadata (AI generation was unavailable); review and refine before publishing._
+This patch lets users log in however they capitalize their email address. Failed attempts still count against the account the login would use, so account lockout works the same way for every spelling.
+
+SemVer classification: patch. Bug fix only; no new public API or configuration properties, and no HTTP status or response code changes.
+
+### Behavior changes (client impact)
+- Form login with a differently capitalized email now succeeds on databases that compare strings case-sensitively, such as PostgreSQL. If you added a servlet filter that lowercases the submitted `username` as a workaround, you can remove it. If your tests expect a login with a differently capitalized email to fail, update them.
+- No action is required for accounts created through the framework, unless your application ran with a Turkish or Azerbaijani default locale. If your application writes `user_account` rows itself, or ran with one of those locales, read "Login no longer depends on how the email is capitalized (5.4.3)" in MIGRATION.md.
 
 ### Fixes
-- fix(auth): make login and lockout ignore email capitalization (#411) (#410) (88ddd148)
+- Login, the failed-attempt counter, the account lock check, the passkey user lookup, and `UserService.findUserByEmail` now look up the email as given and then, if no account matches, in lowercase. Previously the login lookup used the email exactly as typed although the framework stores emails in lowercase, so a user who registered as `Pat@Example.com` could not log in by typing `Pat@Example.com` on a case-sensitive database (#410, #411).
+- Accounts that your application stored with capitals can now use password reset, resend verification, and the signed-in account endpoints when the email is given exactly as stored. `UserService.findUserByEmail` previously searched only for the lowercase form.
+- Emails are now trimmed and lowercased independently of the JVM default locale in registration, passwordless registration, and OAuth2 login. Under a Turkish or Azerbaijani default locale, `INFO@EXAMPLE.COM` was stored with a dotless `ı`.
 
 ### Documentation
-- docs: tidy the 5.4.2 changelog entry and point README snippets at 5.4.2 (8727b31a)
+- MIGRATION.md: new section on the login change, including what to update if you correct stored emails (`user_entities.name` and `persistent_logins`).
 
-### Other Changes
-- chore: stop pointing contributors at a private tracker in the ccmagic config (#407) (#407) (074c7426)
-- chore: list reeve in ccmagic's extensions (#404) (#404) (63a5e241)
+### Testing
+- `AccountLockoutIntegrationTest` covers login, lockout, and counter reset with a differently capitalized email through the real form login. New tests cover `EmailUtils` and the passkey user lookup against a database.
 
 ## [5.4.2] - 2026-11-30
 
