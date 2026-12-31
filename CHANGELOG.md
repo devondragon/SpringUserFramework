@@ -4,6 +4,20 @@ All notable changes to this project are documented here. This project follows [S
 
 ## [Unreleased]
 
+## [5.4.3] - 2026-12-31
+
+_This section was generated offline from commit metadata (AI generation was unavailable); review and refine before publishing._
+
+### Fixes
+- fix(auth): make login and lockout ignore email capitalization (#411) (#410) (88ddd148)
+
+### Documentation
+- docs: tidy the 5.4.2 changelog entry and point README snippets at 5.4.2 (8727b31a)
+
+### Other Changes
+- chore: stop pointing contributors at a private tracker in the ccmagic config (#407) (#407) (074c7426)
+- chore: list reeve in ccmagic's extensions (#404) (#404) (63a5e241)
+
 ## [5.4.2] - 2026-11-30
 
 This patch restores message resolution for consuming applications by correctly registering MessageSourceEnvironmentPostProcessor so the library's bundle is appended to spring.messages.basename, and updates the build to Spring Boot 4.2.0. There are no API, configuration property, HTTP status, or response code changes.
