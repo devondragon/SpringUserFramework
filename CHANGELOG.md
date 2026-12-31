@@ -4,6 +4,24 @@ All notable changes to this project are documented here. This project follows [S
 
 ## [Unreleased]
 
+## [5.4.4] - 2026-12-31
+
+This patch fixes a race that could cause a consuming application to miss the owner’s notification email, the audit log entry, or both after a passkey was registered.
+
+SemVer classification: patch. The fix adds no public API or configuration properties, changes no defaults, and leaves HTTP statuses and numeric JSON response `code` values unchanged.
+
+### Security
+- Applications running 5.3.3 through 5.4.3 with `user.webauthn.enabled=true` could lose passkey registration audit entries or owner notifications. No configuration changes or passkey re-enrollment are required when upgrading (#414, #415).
+
+### Fixes
+- `WebAuthnRepositoryConfig` now loads the user before publishing `WebAuthnCredentialRegisteredEvent`. Previously, the audit and notification listeners could try to load the same user through one Hibernate session from two threads. Your application’s listeners can now read the user’s email without loading it from the session. Roles and password history are still loaded lazily (#415).
+
+### Documentation
+- The README’s Maven and Gradle examples now point to 5.4.3, and its compatibility note records that 5.4.3 was built against Spring Boot 4.2.0. The 5.4.3 changelog now explains the email capitalization fix and what to check when upgrading (#412).
+
+### Testing
+- `WebAuthnCredentialRegistrationEventDatabaseTest` verifies that listeners can read the published user’s ID and email after the user is detached from the Hibernate session. It checks that the user is loaded without trying to reproduce the race (#415).
+
 ## [5.4.3] - 2026-12-31
 
 This patch lets users log in however they capitalize their email address. Failed attempts still count against the account the login would use, so account lockout works the same way for every spelling.
