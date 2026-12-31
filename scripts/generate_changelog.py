@@ -21,7 +21,7 @@ deterministic generator so a release is never aborted by this script.
 Environment variables
 ---------------------
   OPENAI_API_TOKEN            OpenAI API key. If unset, the deterministic generator is used.
-  OPENAI_MODEL               Model name (default: gpt-5).
+  OPENAI_MODEL               Model name (default: gpt-6.2-sol).
   OPENAI_TEMPERATURE         Sampling temperature (default: 0.2). Ignored gracefully
                              if the model rejects a custom temperature.
   CHANGELOG_SKIP_AI          If set (to any non-empty value), skip the AI entirely.
@@ -45,7 +45,7 @@ import subprocess
 import sys
 from datetime import date
 
-DEFAULT_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5")
+DEFAULT_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol")
 DEFAULT_TEMPERATURE = os.environ.get("OPENAI_TEMPERATURE", "0.2")
 PROMPT_CHAR_BUDGET = int(os.environ.get("CHANGELOG_PROMPT_CHAR_BUDGET", "200000"))
 MAX_PR_FETCHES = int(os.environ.get("CHANGELOG_MAX_PR_FETCHES", "50"))
