@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.hibernate.Hibernate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,7 @@ import org.springframework.security.web.webauthn.api.PublicKeyCredentialType;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
 import org.springframework.transaction.annotation.Transactional;
 import com.digitalsanctuary.spring.user.event.WebAuthnCredentialRegisteredEvent;
+import com.digitalsanctuary.spring.user.persistence.model.User;
 import com.digitalsanctuary.spring.user.persistence.model.WebAuthnCredential;
 import com.digitalsanctuary.spring.user.persistence.model.WebAuthnUserEntity;
 import com.digitalsanctuary.spring.user.persistence.repository.WebAuthnCredentialRepository;
@@ -116,8 +118,12 @@ public class WebAuthnRepositoryConfig {
 			credentialRepository.save(entity);
 
 			if (newCredential) {
-				eventPublisher.publishEvent(new WebAuthnCredentialRegisteredEvent(this, userEntity.getUser(),
-						credIdStr, entity.getLabel()));
+				// getUser() is a lazy reference. Load it here, on the thread that owns the Hibernate session: listeners
+				// hand the user to other threads (the audit log is @Async), and two threads loading it through the same
+				// session at once can both fail.
+				User user = Hibernate.unproxy(userEntity.getUser(), User.class);
+				eventPublisher.publishEvent(
+						new WebAuthnCredentialRegisteredEvent(this, user, credIdStr, entity.getLabel()));
 			}
 		}
 
